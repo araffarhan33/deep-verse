@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Deep Verse — AI Q&A (Bangla + English)</title>
+  <meta name="description" content="Deep Verse — a lightweight, ChatGPT‑style bilingual (EN + BN) Q&A app that answers using Wikipedia." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg1: #0f1020;
+      --text: #e9eefb;
+      --muted: #a6b0cf;
+      --card: rgba(255,255,255,0.08);
+      --glass: rgba(255,255,255,0.10);
+      --border: rgba(255,255,255,0.15);
+      --accent: #8b5cf6; /* violet */
+      --accent2: #22d3ee; /* cyan */
+      --accent3: #f472b6; /* pink */
+      --green: #34d399;
+      --yellow: #fbbf24;
+      --red: #f87171;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--text);
+      background: radial-gradient(1200px 800px at 10% 10%, rgba(139,92,246,.35), transparent 60%),
+                  radial-gradient(1000px 700px at 90% 20%, rgba(34,211,238,.25), transparent 60%),
+                  radial-gradient(900px 900px at 50% 100%, rgba(244,114,182,.25), transparent 60%),
+                  linear-gradient(135deg, #0b0c19 0%, #0f1020 60%, #14162a 100%);
+      overflow: hidden;
+    }
+
+    /* Animated RGB glow lines */
+    .rgb-veil {
+      position: fixed; inset: -10vmax;
+      background: conic-gradient(from 0deg, #ff0080, #ff8c00, #ffee00, #00ff85, #00c2ff, #5a00ff, #ff0080);
+      filter: blur(120px) saturate(120%);
+      opacity: .18; animation: spin 18s linear infinite;
+      pointer-events: none; mix-blend-mode: screen;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .wrap { height: 100%; display: grid; grid-template-rows: auto 1fr auto; gap: 10px; }
+
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px; backdrop-filter: blur(8px);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      box-shadow: 0 10px 30px rgba(139,92,246,.35), 0 6px 18px rgba(34,211,238,.18);
+      position: relative; isolation: isolate;
+    }
+    .logo::after{
+      content:""; position:absolute; inset:3px; border-radius:10px;
+      background: radial-gradient(40% 60% at 30% 30%, rgba(255,255,255,.45), transparent 60%),
+                  linear-gradient(135deg, rgba(255,255,255,.2), rgba(0,0,0,.1));
+      mix-blend-mode: screen;
+    }
+    h1 { font-size: 18px; margin:0; letter-spacing:.4px; font-weight:800; }
+    .beta { font-size: 11px; color: var(--muted); border:1px solid var(--border); padding: 2px 6px; border-radius: 999px; }
+
+    .controls { display:flex; gap:10px; align-items:center; }
+    select, button, .pill {
+      background: var(--card); color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; font: inherit; cursor: pointer;
+    }
+    select { cursor: pointer; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+
+    .container {
+      height: calc(100vh - 140px);
+      max-width: 1100px; margin: 0 auto; width: 100%; padding: 0 12px 12px;
+      display:grid; grid-template-columns: 260px 1fr; gap: 12px;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: rgba(255,255,255,.04); border:1px solid var(--border);
+      border-radius: 18px; padding: 12px; overflow: hidden; display:flex; flex-direction:column;
+    }
+    .sidebar .title { font-size:12px; color: var(--muted); margin: 6px 2px 10px; text-transform: uppercase; letter-spacing:.14em; }
+    .new-chat { width:100%; margin-bottom:8px; }
+    .history { flex:1; overflow:auto; display:flex; flex-direction:column; gap:6px; padding-right:4px; }
+    .history-item {
+      border:1px solid var(--border); background: var(--glass);
+      border-radius: 14px; padding: 10px; font-size: 13px; line-height:1.3;
+      display:flex; align-items:center; gap:8px; cursor:pointer;
+    }
+    .history-item:hover { background: rgba(255,255,255,.12); }
+    .dot { width:8px; height:8px; border-radius:999px; background: var(--accent2); box-shadow:0 0 18px var(--accent2); }
+
+    /* Chat */
+    .chat {
+      background: rgba(255,255,255,.04); border:1px solid var(--border);
+      border-radius: 18px; display:flex; flex-direction:column; overflow: hidden; min-width:0;
+    }
+    .messages { flex: 1; overflow-y: auto; padding: 18px; display:flex; flex-direction:column; gap:12px; }
+
+    .msg { display:flex; gap:10px; align-items:flex-start; }
+    .msg .avatar { width: 30px; height: 30px; border-radius: 10px; flex: 0 0 auto; }
+    .msg.user .avatar { background: linear-gradient(135deg, #22d3ee, #8b5cf6); box-shadow: 0 8px 18px rgba(34,211,238,.25); }
+    .msg.bot .avatar { background: linear-gradient(135deg, #34d399, #22d3ee); box-shadow: 0 8px 18px rgba(34,211,238,.25); }
+
+    .bubble { background: rgba(255,255,255,.08); border:1px solid var(--border); padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.6; }
+    .msg.user .bubble { background: rgba(34,211,238,.12); border-color: rgba(34,211,238,.35); }
+    .msg.bot .bubble { background: rgba(139,92,246,.10); border-color: rgba(139,92,246,.35); }
+
+    .bubble .srcs { margin-top: 8px; display:flex; gap:8px; flex-wrap:wrap; }
+    .chip { font-size: 12px; padding: 4px 8px; border-radius: 999px; border:1px solid var(--border); background: rgba(255,255,255,.06); text-decoration:none; color: var(--text); }
+
+    /* Composer */
+    .composer { display:flex; gap:10px; padding: 12px; border-top:1px solid var(--border); backdrop-filter: blur(8px); }
+    .composer textarea {
+      flex:1; resize: none; min-height: 44px; max-height: 140px; border-radius: 14px; border:1px solid var(--border); background: rgba(255,255,255,.08); color: var(--text); padding: 12px 14px; font: inherit; outline: none;
+    }
+    .composer button { padding: 10px 14px; border-radius: 12px; border:1px solid var(--border); background: linear-gradient(135deg, var(--accent), var(--accent2)); color: white; font-weight: 600; }
+
+    .tips { display:flex; gap: 8px; padding: 10px 12px; flex-wrap: wrap; border-top:1px dashed var(--border); }
+    .pill { font-size: 12px; background: rgba(255,255,255,.06); }
+
+    /* Footer */
+    footer { padding: 10px 16px; font-size: 12px; color: var(--muted); display:flex; justify-content:space-between; align-items:center; gap: 8px; }
+    .links { display:flex; gap: 12px; flex-wrap: wrap; }
+
+    /* Scrollbar */
+    .messages::-webkit-scrollbar, .history::-webkit-scrollbar { width: 10px; }
+    .messages::-webkit-scrollbar-thumb, .history::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 999px; }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .container { grid-template-columns: 1fr; height: calc(100vh - 130px); }
+      .sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="rgb-veil" aria-hidden="true"></div>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <h1>Deep Verse</h1>
+        <span class="beta">Bilingual • Wikipedia‑powered</span>
+      </div>
+      <div class="controls">
+        <select id="lang">
+          <option value="auto">🌐 Auto</option>
+          <option value="en">🇬🇧 English</option>
+          <option value="bn">🇧🇩 বাংলা</option>
+        </select>
+        <button id="newChat">New Chat</button>
+        <button id="exportChat" title="Download chat JSON">Export</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <aside class="sidebar">
+        <button class="new-chat" id="newChat2">+ New Chat</button>
+        <div class="title">Recent</div>
+        <div class="history" id="history"></div>
+      </aside>
+
+      <section class="chat">
+        <div class="messages" id="messages"></div>
+        <div class="tips" id="tips">
+          <button class="pill" data-sample="What is quantum computing?">Quantum computing?</button>
+          <button class="pill" data-sample="বাংলাদেশের ইতিহাস সংক্ষেপে বলো">বাংলাদেশের ইতিহাস</button>
+          <button class="pill" data-sample="Who is Rabindranath Tagore?">Rabindranath Tagore</button>
+          <button class="pill" data-sample="Eiffel Tower facts">Eiffel Tower facts</button>
+        </div>
+        <div class="composer">
+          <textarea id="input" placeholder="Ask anything… / যেকোনো কিছু জিজ্ঞেস করুন… (Shift+Enter = new line)"></textarea>
+          <button id="send">Send</button>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div>Answers are generated from Wikipedia search + summaries. Verify important info.
+      </div>
+      <div class="links">
+        <a class="chip" href="https://www.wikipedia.org/" target="_blank" rel="noopener">Wikipedia</a>
+        <a class="chip" href="#" id="clearHistory">Clear History</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // --- Utilities
+    const $ = (q, el=document) => el.querySelector(q);
+    const $$ = (q, el=document) => Array.from(el.querySelectorAll(q));
+    const messagesEl = $('#messages');
+    const inputEl = $('#input');
+    const sendBtn = $('#send');
+    const langEl = $('#lang');
+    const historyEl = $('#history');
+
+    const CHAT_KEY = 'deepverse_chat_threads_v1';
+    const TITLE_LIMIT = 64;
+
+    function saveThread(thread){
+      const store = JSON.parse(localStorage.getItem(CHAT_KEY) || '[]');
+      const idx = store.findIndex(t => t.id === thread.id);
+      if(idx >= 0) store[idx] = thread; else store.unshift(thread);
+      localStorage.setItem(CHAT_KEY, JSON.stringify(store.slice(0,50)));
+      renderHistory();
+    }
+
+    function newThread(){
+      return { id: 't_' + Math.random().toString(36).slice(2), title: 'New chat', lang: langEl.value, msgs: [] };
+    }
+
+    let thread = newThread();
+
+    function renderHistory(){
+      const store = JSON.parse(localStorage.getItem(CHAT_KEY) || '[]');
+      historyEl.innerHTML = '';
+      for(const t of store){
+        const item = document.createElement('div');
+        item.className = 'history-item';
+        item.innerHTML = `<span class="dot"></span><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(t.title)}</div>`;
+        item.onclick = () => loadThread(t.id);
+        historyEl.appendChild(item);
+      }
+    }
+
+    function loadThread(id){
+      const store = JSON.parse(localStorage.getItem(CHAT_KEY) || '[]');
+      const t = store.find(x => x.id === id); if(!t) return;
+      thread = JSON.parse(JSON.stringify(t));
+      langEl.value = thread.lang || 'auto';
+      messagesEl.innerHTML = '';
+      for(const m of thread.msgs){ addMessage(m); }
+      scrollToBottom();
+    }
+
+    function exportThread(){
+      const blob = new Blob([JSON.stringify(thread, null, 2)], {type: 'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `deepverse_${thread.id}.json`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // --- Message rendering
+    function addMessage({role, content, sources}){
+      const wrap = document.createElement('div');
+      wrap.className = `msg ${role}`;
+      const avatar = document.createElement('div'); avatar.className = 'avatar';
+      const bubble = document.createElement('div'); bubble.className = 'bubble';
+      bubble.innerHTML = md(escapeHtml(content));
+
+      wrap.appendChild(avatar); wrap.appendChild(bubble);
+      messagesEl.appendChild(wrap);
+
+      if (sources?.length) {
+        const srcs = document.createElement('div'); srcs.className = 'srcs';
+        for (const s of sources) {
+          const a = document.createElement('a'); a.className = 'chip'; a.textContent = s.title; a.href = s.url; a.target = '_blank'; a.rel = 'noopener';
+          srcs.appendChild(a);
+        }
+        bubble.appendChild(srcs);
+      }
+    }
+
+    function addTyping(){
+      const wrap = document.createElement('div');
+      wrap.className = 'msg bot';
+      wrap.id = 'typing';
+      wrap.innerHTML = `<div class="avatar"></div><div class="bubble"><span class="dots">Thinking…</span></div>`;
+      messagesEl.appendChild(wrap);
+      scrollToBottom();
+    }
+    function removeTyping(){ const t=$('#typing'); if(t) t.remove(); }
+
+    function scrollToBottom(){ messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+    // --- Minimal markdown (bold, italics, links, line breaks)
+    function md(text){
+      return text
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+        .replace(/\[(.*?)\]\((.*?)\)/g, '<a target="_blank" rel="noopener" href="$2">$1<\/a>')
+        .replace(/\n/g, '<br/>');
+    }
+
+    function escapeHtml(s){
+      return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    // --- Language helpers
+    const hasBangla = s => /[\u0980-\u09FF]/.test(s);
+    function pickLang(prompt){
+      const sel = langEl.value;
+      if (sel === 'en' || sel === 'bn') return sel;
+      // Auto: detect by script, else default en
+      return hasBangla(prompt) ? 'bn' : 'en';
+    }
+
+    // --- Wikipedia client
+    async function wikiSearch(lang, query){
+      const url = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srprop=snippet&utf8=&format=json&origin=*&srlimit=5&srsearch=${encodeURIComponent(query)}`;
+      const r = await fetch(url);
+      if(!r.ok) throw new Error('Search failed');
+      return r.json();
+    }
+    async function wikiSummary(lang, title){
+      const url = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
+      const r = await fetch(url);
+      if(!r.ok) throw new Error('Summary failed');
+      return r.json();
+    }
+
+    function synthesizeAnswer(lang, question, summaries){
+      // Very lightweight synthesis from top summaries
+      const isBn = lang === 'bn';
+      const intro = isBn ? 'উইকিপিডিয়া থেকে সারাংশ:' : 'Summary from Wikipedia:';
+      const tip = isBn ? '\n\nগুরুত্বপূর্ণ বিষয়ে তথ্য যাচাই করে নেবেন।' : '\n\nFor important decisions, please verify with additional sources.';
+      let body = summaries.map((s,i)=> `**${i+1}. ${s.title}** — ${s.extract}`).join('\n\n');
+      if(!body) body = isBn ? 'দুঃখিত, প্রাসঙ্গিক কিছু পাইনি। প্রশ্নটি একটু ভিন্নভাবে লিখে দেখুন।' : 'Sorry, I could not find a relevant article. Try rephrasing your question.';
+      return `${intro}\n\n${body}${tip}`;
+    }
+
+    async function answer(question){
+      const lang = pickLang(question);
+      thread.lang = lang;
+      addMessage({role: 'user', content: question});
+      addTyping();
+      try {
+        let data = await wikiSearch(lang, question);
+        let pages = data?.query?.search || [];
+        // Fallback cross-language
+        if (pages.length === 0) {
+          const alt = lang === 'en' ? 'bn' : 'en';
+          data = await wikiSearch(alt, question);
+          pages = data?.query?.search || [];
+          if (pages.length) thread.lang = alt;
+        }
+        const top = pages.slice(0, 3);
+        const sums = [];
+        const srcs = [];
+        for (const p of top) {
+          try {
+            const sj = await wikiSummary(thread.lang, p.title);
+            if (sj?.extract) {
+              sums.push({ title: sj.title, extract: sj.extract });
+              srcs.push({ title: sj.title, url: sj.content_urls?.desktop?.page || `https://${thread.lang}.wikipedia.org/wiki/${encodeURIComponent(sj.title)}` });
+            }
+          } catch (e) {/* ignore per page */}
+        }
+        removeTyping();
+        const text = synthesizeAnswer(thread.lang, question, sums);
+        addMessage({role: 'bot', content: text, sources: srcs});
+        // update thread title on first Q
+        if (thread.title === 'New chat') {
+          const ttl = (question || '').trim().slice(0, TITLE_LIMIT) || 'Chat';
+          thread.title = ttl;
+        }
+        thread.msgs.push({role:'user', content: question});
+        thread.msgs.push({role:'bot', content: text, sources: srcs});
+        saveThread(thread);
+      } catch (err) {
+        removeTyping();
+        const msg = thread.lang === 'bn' ? 'সার্ভিসে সমস্যা হচ্ছে। পরে চেষ্টা করুন।' : 'Something went wrong. Please try again.';
+        addMessage({role: 'bot', content: msg});
+      }
+      scrollToBottom();
+    }
+
+    // --- Events
+    sendBtn.onclick = () => {
+      const q = inputEl.value.trim();
+      if (!q) return; inputEl.value = ''; answer(q);
+    };
+    inputEl.addEventListener('keydown', (e)=>{
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendBtn.click(); }
+    });
+
+    $('#newChat').onclick = $('#newChat2').onclick = () => { thread = newThread(); messagesEl.innerHTML=''; saveThread(thread); inputEl.focus(); };
+    $('#exportChat').onclick = exportThread;
+    $('#clearHistory').onclick = (e)=>{ e.preventDefault(); localStorage.removeItem(CHAT_KEY); renderHistory(); };
+
+    // Quick tips
+    $$('#tips .pill').forEach(p=> p.onclick = ()=>{ inputEl.value = p.dataset.sample; inputEl.focus(); });
+
+    // First render
+    renderHistory();
+
+    // Warm greeting
+    addMessage({role:'bot', content: 'Hello! I am **Deep Verse**. Ask me anything in English or বাংলা — I will fetch reliable summaries from Wikipedia.\n\nহাই! আমি **ডিপ ভার্স**। বাংলায় বা ইংরেজিতে যেকোনো প্রশ্ন করুন — উইকিপিডিয়া থেকে নির্ভরযোগ্য সারাংশ এনে দেব।'});
+
+  </script>
+</body>
+</html>
